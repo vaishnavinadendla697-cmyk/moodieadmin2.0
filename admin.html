@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MoodieFoodie Admin</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #111827;
+    color: #f9fafb;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 16px 40px;
+    display: block !important;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #374151;
+  }
+  header h1 {
+    font-size: 20px;
+    margin: 0;
+    flex: 1;
+    font-weight: 700;
+    color: #ffffff;
+  }
+  #upd {
+    font-size: 13px;
+    color: #9ca3af;
+  }
+  button, input, select {
+    font: inherit;
+    color: #ffffff;
+  }
+  .btn {
+    border: 1px solid #2563eb;
+    border-radius: 8px;
+    padding: 8px 14px;
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: 600;
+    font-size: 13.5px;
+    cursor: pointer;
+  }
+  .btn:hover { background-color: #1d4ed8; }
+  .btn.sec {
+    background-color: #1f2937;
+    color: #f9fafb;
+    border-color: #4b5563;
+  }
+  .btn.sec:hover { background-color: #374151; }
+  .btn.ok { background-color: #059669; border-color: #059669; color: #ffffff; }
+  .btn.bad { background-color: #dc2626; border-color: #dc2626; color: #ffffff; }
+  .btn.sm { padding: 5px 10px; font-size: 12.5px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    background-color: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .stat b {
+    display: block;
+    font-size: 26px;
+    line-height: 1.15;
+    font-weight: 700;
+    margin-bottom: 4px;
+    color: #ffffff;
+  }
+  .stat span {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e5e7eb;
+  }
+  .stat small {
+    display: block;
+    color: #9ca3af;
+    font-size: 12px;
+    margin-top: 2px;
+  }
+  .stat.hot { border-color: #f59e0b; }
+  .stat.hot b { color: #fbbf24; }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .tabs { display: flex; gap: 6px; }
+  .tabs .on {
+    background-color: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+  }
+  .tools {
+    display: flex;
+    gap: 8px;
+    flex: 1;
+    min-width: 250px;
+    max-width: 580px;
+  }
+  .tools input {
+    flex: 1;
+    min-width: 160px;
+    padding: 8px 12px;
+    border: 1px solid #4b5563;
+    border-radius: 8px;
+    background-color: #1f2937;
+    color: #ffffff;
+  }
+  .tools input::placeholder { color: #9ca3af; }
+  .tools select {
+    background-color: #1f2937;
+    color: #ffffff;
+    border: 1px solid #4b5563;
+    cursor: pointer;
+  }
+  .box {
+    background-color: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 10px;
+    overflow-x: auto;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 860px;
+  }
+  th, td {
+    text-align: left;
+    padding: 12px 14px;
+    border-bottom: 1px solid #374151;
+    vertical-align: middle;
+    color: #f9fafb;
+  }
+  th {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #d1d5db;
+    background-color: #111827;
+    font-weight: 600;
+  }
+  tbody tr:hover { background-color: #283344; }
+  tr:last-child td { border-bottom: 0; }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .tag.ok { background-color: rgba(16, 185, 129, 0.2); color: #34d399; }
+  .tag.warn { background-color: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+  .tag.bad { background-color: rgba(239, 68, 68, 0.2); color: #f87171; }
+  .tag.mute { background-color: #374151; color: #d1d5db; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 13px; }
+  .mute { color: #9ca3af; font-size: 12.5px; }
+  .act { display: flex; gap: 6px; flex-wrap: wrap; }
+  .empty { padding: 36px 20px; text-align: center; color: #9ca3af; }
+
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: #6b7280; margin-right: 7px; }
+  .dot.on { background-color: #10b981; }
+
+  .banner {
+    margin: 0 0 16px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 13.5px;
+    background-color: rgba(239, 68, 68, 0.18);
+    color: #fca5a5;
+    border: 1px solid #ef4444;
+  }
+  .banner.warn {
+    background-color: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+    border-color: #f59e0b;
+  }
+  .err { color: #fca5a5; font-weight: 600; min-height: 18px; font-size: 13px; margin-top: 4px; }
+
+  dialog {
+    border: 1px solid #4b5563;
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 400px;
+    width: 92%;
+    background-color: #1f2937;
+    color: #ffffff;
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.75); }
+  dialog label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: 13px; color: #d1d5db; }
+  dialog input { width: 100%; padding: 9px 12px; border: 1px solid #4b5563; border-radius: 8px; background-color: #111827; color: #ffffff; }
+  .reveal {
+    margin: 14px 0 4px;
+    padding: 12px;
+    border-radius: 8px;
+    text-align: center;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    user-select: all;
+    background-color: #111827;
+    border: 1px solid #4b5563;
+    color: #ffffff;
+  }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .foot { color: #9ca3af; font-size: 12px; margin-top: 16px; text-align: center; }
+  .wrap[hidden] { display: none !important; }
+  #login { max-width: 340px; margin: 14vh auto 0; padding: 0 16px; }
+  #login[hidden] { display: none; }
+  #login h1 { font-size: 20px; margin: 0 0 14px; }
+  #login input { width: 100%; padding: 10px 12px; border: 1px solid #4b5563; border-radius: 8px; background-color: #111827; color: #ffffff; margin-bottom: 10px; }
+  #login .btn { width: 100%; }
+</style>
+</head>
+<body>
+
+<div id="login" hidden></div>
+
+<div class="wrap" id="app" hidden>
+  <header>
+    <h1>MoodieFoodie Admin</h1>
+    <span id="upd">Connecting…</span>
+    <button class="btn sec sm" id="refresh" type="button">Refresh</button>
+    <button class="btn sec sm" id="logout" type="button" hidden>Log out</button>
+  </header>
+
+  <div class="banner" id="banner" role="alert" hidden></div>
+  <div class="grid" id="stats"></div>
+
+  <div class="bar">
+    <div class="tabs" role="tablist">
+      <button class="btn sec on" data-tab="pay" role="tab" type="button">Payments</button>
+      <button class="btn sec" data-tab="usr" role="tab" type="button">Users</button>
+    </div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Search name, email, phone or UTR…" aria-label="Search">
+      <select id="flt" class="btn sec" aria-label="Filter"></select>
+      <button class="btn sec" id="csv" type="button">Export CSV</button>
+    </div>
+  </div>
+
+  <div class="box">
+    <table><thead id="th"></thead><tbody id="tb"></tbody></table>
+    <div class="empty" id="empty" hidden></div>
+  </div>
+  <div class="foot">Updates automatically every 10 seconds · "Online" = seen in the last 90 seconds</div>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="df"><h2 id="dt" style="margin:0 0 4px;font-size:17px"></h2><div class="mute" id="dd"></div>
+  <div class="reveal mono" id="dres" hidden></div>
+  <label for="dday">Premium days</label><input id="dday" type="number" min="1" max="366" value="30">
+  <div id="dutrw"><label for="dutr">Payment UTR (optional, 12 digits)</label><input id="dutr" inputmode="numeric" maxlength="12" placeholder="Records it in the Payments list"></div>
+  <div class="err" id="derr" role="alert"></div>
+  <div class="row"><button class="btn sec" value="cancel" type="button" id="dcancel">Cancel</button><button class="btn ok" id="dok" type="submit">Confirm</button></div></form></dialog>
+
+<script src="/admin.js"></script>
+</body>
+</html>
