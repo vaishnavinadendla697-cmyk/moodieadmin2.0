@@ -19,16 +19,31 @@ const path = require("path");
 
 const SERVERLESS = !!process.env.VERCEL;
 const HOSTED = !!process.env.PORT || SERVERLESS;
-const USER_API_URL = (process.env.USER_API_URL || (HOSTED ? "" : "http://localhost:3000")).trim().replace(/\/+$/, "");
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY || (HOSTED ? "" : "dev-local-key-change-me");
+// Pasted values often carry stray spaces, quotes or a wrong path; clean them so a small slip does not break the link.
+const unquote = v => String(v == null ? "" : v).trim().replace(/^["']+|["']+$/g, "").trim();
+function normUrl(v) {
+  let u = unquote(v); if (!u) return "";
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = (/^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(u) ? "http://" : "https://") + u;   // allow "my-app.vercel.app"
+  try {
+    const p = new URL(u);
+    return p.origin + p.pathname.replace(/\/+$/, "").replace(/\/(internal|api)(\/.*)?$/i, "").replace(/\/+$/, "");   // drop a pasted /internal or /api
+  } catch (e) { return u; }
+}
+const RAW_USER_URL = unquote(process.env.USER_API_URL);
+const HAS_KEY = !!unquote(process.env.ADMIN_API_KEY);
+const USER_API_URL = normUrl(RAW_USER_URL || (HOSTED ? "" : "http://localhost:3000"));
+const ADMIN_API_KEY = unquote(process.env.ADMIN_API_KEY) || (HOSTED ? "" : "dev-local-key-change-me");
+// Only if the USER app has Vercel "Deployment Protection" switched on and you cannot turn it off:
+// Vercel > user project > Settings > Deployment Protection > Protection Bypass for Automation, then put that secret here.
+const BYPASS = unquote(process.env.VERCEL_PROTECTION_BYPASS);
 let ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "", generatedPw = false;
 if (!ADMIN_PASSWORD && !HOSTED) { ADMIN_PASSWORD = crypto.randomBytes(5).toString("hex"); generatedPw = true; }
 
 // Anything missing online is shown on the page itself (instead of a blank "function crashed" error).
 const problems = [];
-if (HOSTED && !process.env.USER_API_URL) problems.push("USER_API_URL is not set. Set it to the address of your deployed USER app, for example https://moodiefoodie-user.vercel.app");
-else if (USER_API_URL && !/^https?:\/\//.test(USER_API_URL)) problems.push("USER_API_URL must start with https:// (for example https://moodiefoodie-user.vercel.app)");
-if (HOSTED && !process.env.ADMIN_API_KEY) problems.push("ADMIN_API_KEY is not set. It must be exactly the same value as ADMIN_API_KEY in the USER app (16+ random characters).");
+if (HOSTED && !RAW_USER_URL) problems.push("USER_API_URL is not set. Set it to the address of your deployed USER app, for example https://moodiefoodie-user.vercel.app");
+else if (USER_API_URL && !/^https?:\/\/[^\s/]+/.test(USER_API_URL)) problems.push("USER_API_URL is not a valid address. Use the address of the USER app, for example https://moodiefoodie-user.vercel.app");
+if (HOSTED && !HAS_KEY) problems.push("ADMIN_API_KEY is not set. It must be exactly the same value as ADMIN_API_KEY in the USER app (16+ random characters).");
 if (HOSTED && ADMIN_PASSWORD.length < 8) problems.push("ADMIN_PASSWORD is not set (or shorter than 8 characters). This is the password for this admin page.");
 
 const app = express();
@@ -88,13 +103,25 @@ app.use("/api", (req, res, next) => authed(req) ? next() : res.status(401).json(
 // Only these calls are passed on to the user app (this is not an open proxy).
 const forward = (method, target) => async (req, res) => {
   try {
+    const headers = { "x-admin-key": ADMIN_API_KEY, "content-type": "application/json" };
+    if (BYPASS) headers["x-vercel-protection-bypass"] = BYPASS;
+    // redirect: "manual" because a followed redirect can silently turn a POST into a GET and drop the request.
     const r = await fetch(USER_API_URL + "/internal" + target(req), {
-      method, headers: { "x-admin-key": ADMIN_API_KEY, "content-type": "application/json" },
+      method, headers, redirect: "manual",
       body: method === "GET" ? undefined : JSON.stringify(req.body || {}), signal: AbortSignal.timeout(25000)
     });
+    if (r.status >= 300 && r.status < 400) {
+      const loc = r.headers.get("location") || "(unknown)";
+      return res.status(502).json({ error: "USER_API_URL (" + USER_API_URL + ") redirects to " + loc + ". Set USER_API_URL to that final address exactly (for example the https:// or www. version) and redeploy." });
+    }
     const text = await r.text();
     let json = null; try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
-    if (!json) return res.status(502).json({ error: "The user app at " + USER_API_URL + " did not answer correctly (HTTP " + r.status + "). Check that USER_API_URL is the address of the USER app, and that the user app is deployed without errors." });
+    if (!json) {
+      if (/_vercel_sso|Authentication Required|vercel\.com\/sso/i.test(text + (r.headers.get("set-cookie") || "")))
+        return res.status(502).json({ error: "The user app is protected by Vercel Deployment Protection, which blocks the admin app. In the USER project on Vercel: Settings > Deployment Protection > turn off Vercel Authentication (or create a Protection Bypass for Automation secret and set it here as VERCEL_PROTECTION_BYPASS), then redeploy." });
+      const hint = r.status === 404 ? " A 404 usually means USER_API_URL points at the wrong app (for example the admin app itself) or the user app is an old version without the admin API." : " Check that USER_API_URL is the address of the USER app, and that the user app is deployed without errors.";
+      return res.status(502).json({ error: "The user app at " + USER_API_URL + " did not answer correctly (HTTP " + r.status + ")." + hint });
+    }
     if (r.status === 401 || r.status === 403 || r.status === 503) return res.status(502).json({ error: json.error || "The user app refused the connection (check ADMIN_API_KEY)." });
     res.status(r.status).json(json);
   } catch (e) {
@@ -123,7 +150,7 @@ if (!SERVERLESS) {
     console.log("Linked to user app ->  " + USER_API_URL);
     problems.forEach(p => console.log("PROBLEM: " + p));
     if (generatedPw) console.log("Admin password for this session: " + ADMIN_PASSWORD + "   (set ADMIN_PASSWORD in settings.env to keep one)");
-    if (!process.env.ADMIN_API_KEY) console.log("Using the built-in local test key. Set ADMIN_API_KEY (same value in the user app) before putting it online.");
+    if (!HAS_KEY) console.log("Using the built-in local test key. Set ADMIN_API_KEY (same value in the user app) before putting it online.");
   });
 }
 
