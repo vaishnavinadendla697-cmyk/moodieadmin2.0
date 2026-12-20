@@ -60,7 +60,8 @@
     const S = sum, box = $("#stats"); box.replaceChildren();
     [["Pending payments", S.pending, "waiting for your approval", S.pending > 0], ["Online now", S.onlineDevices, S.onlineUsers + " logged-in user(s)"],
      ["Registered users", S.registered, S.newToday + " new today · " + S.new7d + " this week"], ["Free plan", S.freeUsers, "users"],
-     ["Premium active", S.premiumActive, "users"], ["Paid", S.paidCount, "₹" + S.revenue + " total"],
+     ["Premium active", S.premiumActive, "users"],
+     ["Recipes stored", S.recipes == null ? "n/a" : S.recipes, S.recipes == null ? "update the user app to see this" : "of " + S.generated + " generated · " + S.recipeCooks + " cook(s)"], ["Paid", S.paidCount, "₹" + S.revenue + " total"],
      ["Active last 24h", S.active24h, "devices"], ["Devices using app", S.devices, S.installed + " added to home screen / app mode"]]
       .forEach(([l, n, sub, hot]) => { const c = el("div", "stat" + (hot ? " hot" : "")); c.append(el("b", "", n), el("span", "", l), el("small", "", sub)); box.append(c); });
     document.title = (S.pending ? "(" + S.pending + ") " : "") + "MoodieFoodie Admin";
@@ -101,7 +102,7 @@
         rows++; const tr = el("tr"), prem = u.premium;
         const n = el("span"); n.append(el("span", "dot" + (u.online ? " on" : "")), document.createTextNode(dec(u.name) || "-")); cell(tr, n);
         cell(tr, dec(u.id) || u.key); cell(tr, when(u.joined)); cell(tr, u.online ? "online now" : ago(u.lastSeen, now));
-        const rc = cell(tr, prem ? String(u.used) : u.used + " / " + FREE_LIMIT); rc.append(el("div", "mute", "follows " + u.following));
+        const rc = cell(tr, prem ? String(u.used) : u.used + " / " + FREE_LIMIT); rc.append(el("div", "mute", "follows " + u.following)); if (u.stored != null) rc.append(el("div", "mute", "stored " + u.stored));
         cell(tr, u.devices);
         const p = cell(tr, tag(prem ? "Premium" : "Free", prem ? "ok" : "mute")); if (prem) p.append(el("div", "mute", "until " + when(u.premiumUntil))); else if (u.revoked) p.append(el("div", "mute", "revoked"));
         if (u.paid) p.append(el("div", "mute", "paid ₹" + u.paid));
@@ -121,7 +122,7 @@
     if (!sum) return;
     const rows = tab === "pay"
       ? [["Time", "Name", "Email/phone", "UTR", "Amount", "Status", "Decided by", "Premium until"], ...payRows().map(c => [iso(c.at), dec(c.name), dec(c.uid) || c.user, c.utr, c.amount, c.status, c.by || "", iso(c.until)])]
-      : [["Name", "Email/phone", "Joined", "Last seen", "Recipes used", "Following", "Devices", "Plan", "Premium until", "Total paid"], ...userRows().map(u => [dec(u.name), dec(u.id) || u.key, iso(u.joined), iso(u.lastSeen), u.used, u.following, u.devices, u.premium ? "Premium" : "Free", iso(u.premium ? u.premiumUntil : 0), u.paid])];
+      : [["Name", "Email/phone", "Joined", "Last seen", "Recipes used", "Recipes stored", "Following", "Devices", "Plan", "Premium until", "Total paid"], ...userRows().map(u => [dec(u.name), dec(u.id) || u.key, iso(u.joined), iso(u.lastSeen), u.used, u.stored == null ? "" : u.stored, u.following, u.devices, u.premium ? "Premium" : "Free", iso(u.premium ? u.premiumUntil : 0), u.paid])];
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + rows.map(r => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv" }));
     a.download = "moodiefoodie-" + (tab === "pay" ? "payments" : "users") + "-" + new Date().toISOString().slice(0, 10) + ".csv";
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
